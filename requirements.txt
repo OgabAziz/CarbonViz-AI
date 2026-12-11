@@ -1,0 +1,28 @@
+# Manipulation et analyse des données
+pandas
+numpy
+duckdb
+
+# Serveur MCP
+mcp==1.12.4
+fastmcp==2.11.3
+pydantic==2.11.7
+
+# Agent conversationnel
+langchain>=0.3,<1.0
+langchain-core>=0.3,<1.0
+langchain-openai>=0.3,<1.0
+langgraph>=0.3,<1.0
+langchain-mcp-adapters>=0.1,<0.2
+P
+# Visualisation
+plotly
+
+# Interface utilisateur
+streamlit
+
+# Notebook Jupyter
+jupyter
+ipykernel
+nbformat
+nest-asyncio
