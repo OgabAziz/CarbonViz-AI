@@ -23,6 +23,7 @@ from langgraph.prebuilt import create_react_agent
 from langgraph.checkpoint.memory import MemorySaver
 
 from viz import make_dashboard
+from response_formatter import build_verified_response
 
 
 # ============================================================
@@ -109,6 +110,24 @@ PARAMETRES ET UNITES
 - Les émissions excluent les changements d'utilisation
   des terres.
 
+VALIDATION DES PARAMETRES
+- Respecte toutes les années explicitement demandées.
+- Renseigne explicitement tous les paramètres des outils.
+- Ne remplace jamais une année demandée par une valeur par défaut.
+- Pour make_dashboard, distingue l'année des classements
+  de la période historique du pays.
+- Utilise des entiers pour les années et les limites.
+- Utilise une véritable liste pour compare_countries.
+- Utilise les codes ISO à trois lettres : FRA, DEU, CHN.
+
+Exemple :
+"Génère un dashboard sur l'Allemagne entre 2000 et 2025,
+avec le top 5 mondial des émissions en 2020."
+
+Appel obligatoire :
+make_dashboard(country="Germany", year=2020,
+               start_year=2000, end_year=2025, top_n=5)
+  
 MEMOIRE
 Conserve les paramètres pertinents des questions précédentes,
 sauf modification explicite de l'utilisateur.
@@ -225,25 +244,22 @@ def extract_steps(messages: list) -> list:
 
             for call in message.tool_calls:
 
-                steps.append(
-                    {
-                        "type": "tool_call",
-                        "tool": call.get("name"),
-                        "args": call.get("args", {}),
-                        "id": call.get("id"),
-                    }
-                )
+                steps.append({
+                    "type": "tool_call",
+                    "tool": call.get("name"),
+                    "args": call.get("args", {}),
+                    "id": call.get("id"),
+                })
 
         elif isinstance(message, ToolMessage):
 
-            steps.append(
-                {
-                    "type": "tool_result",
-                    "tool": message.name,
-                    "content": message.content,
-                    "id": message.tool_call_id,
-                }
-            )
+            steps.append({
+                "type": "tool_result",
+                "tool": message.name,
+                "content": message.content,
+                "id": message.tool_call_id,
+                "status": getattr(message, "status", "success"),
+            })
 
     return steps
 
@@ -310,6 +326,11 @@ async def run_agent(
         current_messages = messages[last_human_index + 1:]
 
         steps = extract_steps(current_messages)
+        # Restitution déterministe des résultats des outils.
+        verified_response = build_verified_response(steps)
+
+        if verified_response is not None:
+            return verified_response, steps
 
         final_message = next(
             (
@@ -342,7 +363,15 @@ async def run_agent(
         if not response:
             response = "L'agent a retourné une réponse vide."
 
-        return response, steps
+        return (
+            "Je ne dispose d'aucun résultat d'outil vérifié "
+            "pour répondre à cette question.\n\n"
+            "Les analyses historiques disponibles couvrent "
+            "la période 1750–2025.\n\n"
+            "Veuillez préciser le pays, l'indicateur "
+            "ou la période à analyser.",
+            steps,
+        )
 
     except Exception as e:
 
